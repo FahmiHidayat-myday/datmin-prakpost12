@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Resto MEBI THE PRETENDER</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+  <style>
+     /* Override style khusus untuk halaman ini jika perlu, 
+        tapi kita akan pakai style.css utama */
+  </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <div class="header">
+            <h1>RESTO MEBI THE PRETENDER</h1>
+            <p>Spesialis Makanan & Minuman Lezat</p>
+        </div>
+
+        <form id="kasirForm" action="/hitung" method="POST" onsubmit="return validasiCheckout()">
+            
+            <div class="form-group">
+                <label for="pemesan">Nama Pelanggan:</label>
+                <input type="text" id="pemesan" name="pemesan" placeholder="Masukkan nama pelanggan..." required>
+            </div>
+
+            <div class="menu-selection">
+                <h3>Pilih Menu</h3>
+                
+                <label for="kategori">Kategori:</label>
+                <select id="kategori" onchange="gantiMenu()">
+                    <option value="">-- Pilih Kategori --</option>
+                    <option value="makanan">Makanan</option>
+                    <option value="minuman">Minuman</option>
+                </select>
+
+                <label for="namaMenu">Daftar Menu:</label>
+                <select id="namaMenu" onchange="isiHarga()">
+                    <option value="0">-- Pilih Menu Dahulu --</option>
+                </select>
+
+                <label for="hargaMenu">Harga Satuan (Rp):</label>
+                <input type="text" id="hargaMenu" readonly>
+
+                <label for="jumlahMenu">Jumlah:</label>
+                <input type="number" id="jumlahMenu" min="1" value="1">
+
+                <button type="button" class="btn-tambah" onclick="tambahPesanan()">+ Tambah Pesanan</button>
+            </div>
+
+            <div class="keranjang-area">
+                <h3>Daftar Pesanan Sementara</h3>
+                <table id="tabelKeranjang">
+                    <thead>
+                        <tr>
+                            <th>Menu</th>
+                            <th>Harga</th>
+                            <th>Jml</th>
+                            <th>Subtotal</th>
+                            <th>Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        </tbody>
+                </table>
+                <h4 style="text-align: right;">Total Sementara: Rp <span id="totalSementara">0</span></h4>
+            </div>
+
+            <input type="hidden" name="keranjang_data" id="keranjang_data">
+
+            <br>
+            <input type="submit" value="BAYAR SEKARANG" class="btn-bayar">
+        </form>
+    </div>
+
+    <script>
+        // DATA MENU (7 Makanan, 7 Minuman - Sesuai Soal)
+        const daftarMenu = {
+            "makanan": [
+                {nama: "Nasi Goreng Spesial", harga: 15000},
+                {nama: "Ayam Bakar Madu", harga: 20000},
+                {nama: "Mie Goreng Jawa", harga: 12000},
+                {nama: "Sate Ayam (10 Tusuk)", harga: 25000},
+                {nama: "Soto Ayam Lamongan", harga: 18000},
+                {nama: "Bakso Beranak", harga: 22000},
+                {nama: "Gado-Gado Jakarta", harga: 14000}
+            ],
+            "minuman": [
+                {nama: "Es Teh Manis", harga: 4000},
+                {nama: "Es Jeruk Segar", harga: 6000},
+                {nama: "Kopi Hitam", harga: 5000},
+                {nama: "Jus Alpukat", harga: 12000},
+                {nama: "Soda Gembira", harga: 10000},
+                {nama: "Es Campur", harga: 15000},
+                {nama: "Air Mineral", harga: 3000}
+            ]
+        };
+
+        let keranjang = [];
+
+        function gantiMenu() {
+            const kategori = document.getElementById("kategori").value;
+            const selectMenu = document.getElementById("namaMenu");
+            
+            // Reset dropdown
+            selectMenu.innerHTML = '<option value="0">-- Pilih Menu --</option>';
+            document.getElementById("hargaMenu").value = "";
+
+            if (kategori && daftarMenu[kategori]) {
+                daftarMenu[kategori].forEach(item => {
+                    let option = document.createElement("option");
+                    option.value = item.nama;
+                    option.text = item.nama;
+                    option.setAttribute("data-harga", item.harga);
+                    selectMenu.add(option);
+                });
+            }
+        }
+
+        function isiHarga() {
+            const selectMenu = document.getElementById("namaMenu");
+            const harga = selectMenu.options[selectMenu.selectedIndex].getAttribute("data-harga");
+            document.getElementById("hargaMenu").value = harga || 0;
+        }
+
+        function tambahPesanan() {
+            const namaMenu = document.getElementById("namaMenu").value;
+            const harga = parseInt(document.getElementById("hargaMenu").value);
+            const jumlah = parseInt(document.getElementById("jumlahMenu").value);
+
+            if (namaMenu === "0" || !namaMenu) {
+                alert("Pilih menu terlebih dahulu!");
+                return;
+            }
+            if (jumlah <= 0 || isNaN(jumlah)) {
+                alert("Jumlah harus lebih dari 0!");
+                return;
+            }
+
+            // Masukkan ke array keranjang
+            const subtotal = harga * jumlah;
+            keranjang.push({
+                nama: namaMenu,
+                harga: harga,
+                jumlah: jumlah,
+                subtotal: subtotal
+            });
+
+            updateTabelKeranjang();
+        }
+
+        function updateTabelKeranjang() {
+            const tbody = document.querySelector("#tabelKeranjang tbody");
+            tbody.innerHTML = "";
+            let total = 0;
+
+            keranjang.forEach((item, index) => {
+                let row = tbody.insertRow();
+                row.innerHTML = `
+                    <td>${item.nama}</td>
+                    <td>${item.harga}</td>
+                    <td>${item.jumlah}</td>
+                    <td>${item.subtotal}</td>
+                    <td><button type="button" onclick="hapusItem(${index})" style="background:red; color:white; border:none; border-radius:3px;">X</button></td>
+                `;
+                total += item.subtotal;
+            });
+
+            document.getElementById("totalSementara").innerText = total;
+            
+            // Simpan data ke input hidden agar bisa dikirim ke Python
+            document.getElementById("keranjang_data").value = JSON.stringify(keranjang);
+        }
+
+        function hapusItem(index) {
+            keranjang.splice(index, 1);
+            updateTabelKeranjang();
+        }
+
+        function validasiCheckout() {
+            const pemesan = document.getElementById("pemesan").value;
+            if (!pemesan) {
+                alert("Nama pelanggan wajib diisi!");
+                return false;
+            }
+            if (keranjang.length === 0) {
+                alert("Keranjang pesanan masih kosong!");
+                return false;
+            }
+            return true;
+        }
+    </script>
+
+</body>
+</html>
